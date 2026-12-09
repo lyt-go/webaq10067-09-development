@@ -1,9 +1,13 @@
 import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
-import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult, PhaseQuery, PendingReviewItem } from '@/data/types'
 import { domainFor } from '@/domain'
+import * as waterfallDomain from '@/domain/waterfall'
+import * as lazyDomain from '@/domain/lazy'
+import * as recheckDomain from '@/domain/recheck'
 
-const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
+const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚', '放弃', '标记放弃']
+const TERMINAL_STATUSES = ['已确认', '复测完成', '已撤回']
 
 export function moduleMeta(key: string): ModuleMeta {
   const meta = MODULE_BY_KEY.get(key)
@@ -67,16 +71,27 @@ export function runAction(key: string, id: number, action: string): ActionResult
       return { ok: false, message: hold.message }
     }
   }
+  // 领域级动作守卫：复测单据此保证并发换图时后到图片不能顶替原复测办成成功。
+  const guard = (domain as { guardAction?: (row: EntryRow, action: string) => string | null }).guardAction
+  if (guard) {
+    const blocked = guard(rows[index], action)
+    if (blocked) return { ok: false, message: blocked }
+  }
   const lastStatus = meta.statuses[meta.statuses.length - 1]
   const updated: EntryRow = {
     ...rows[index],
     status: target,
-    pending: target !== lastStatus && target !== '已确认',
+    pending: !TERMINAL_STATUSES.includes(target) && target !== lastStatus,
     abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)),
   }
   const next = [...rows]
   next[index] = updated
   saveRows(key, next)
+
+  // 复测单状态变更后同步原请求结局，保证复查人打开原申请即可辨明原因。
+  if (key === 'recheck') {
+    syncRecheckOutcome(updated)
+  }
 
   // 跨模块联动: 确认剖面后同步更新基线
   if (key === 'profile' && action === '确认剖面') {
@@ -259,4 +274,76 @@ export function getAggregations(key: string): Record<string, unknown> | null {
     return domain.aggregations(listRows(key))
   }
   return null
+}
+
+/** 按浏览器实际加载阶段查找资源（图片请求）。 */
+export function findResourcesByPhase(query: PhaseQuery) {
+  return waterfallDomain.findByPhase(query)
+}
+
+/** 懒加载项的待复核清单：只反映浏览器实际请求并显示过的图片，可按阶段检索。 */
+export function listPendingReviews(query: PhaseQuery): PendingReviewItem[] {
+  return lazyDomain.buildPendingReview(query)
+}
+
+/** 待复核清单的领用情况汇总。 */
+export function pendingReviewSummary(query: PhaseQuery) {
+  return lazyDomain.reviewSummary(query)
+}
+
+/**
+ * 模拟浏览器侧阶段流转（滚动进视口、下载完成、换图丢弃请求）。
+ * 同时把结局同步给所有引用该请求的复测单，复查人打开原申请即可看到能否继续。
+ */
+export function advanceRequestPhase(requestNo: string, phase: import('@/data/types').LoadPhase, costMs?: number): ActionResult {
+  const before = waterfallDomain.phaseOfRequest(requestNo)
+  if (!before) return { ok: false, message: `加载时序中未找到请求 ${requestNo}` }
+  try {
+    waterfallDomain.updatePhase(requestNo, phase, costMs)
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : '阶段流转失败' }
+  }
+  syncRechecksForRequest(requestNo)
+  return { ok: true, message: `请求 ${requestNo} 已从「${before}」流转到「${phase}」` }
+}
+
+/** 复测单引用的请求发生变化后，回写原请求结局；不改变复测单本身状态。 */
+function syncRechecksForRequest(requestNo: string): void {
+  const rechecks = listRows('recheck')
+  if (!rechecks.length) return
+  const updated = rechecks.map((row) =>
+    String(row['原请求编号'] || '') === requestNo
+      ? { ...row, 原请求结局: recheckDomain.currentOutcome(row) }
+      : row,
+  )
+  saveRows('recheck', updated)
+}
+
+function syncRecheckOutcome(row: EntryRow): void {
+  const rechecks = listRows('recheck')
+  const index = rechecks.findIndex((item) => Number(item.id) === Number(row.id))
+  if (index < 0) return
+  const outcome = recheckDomain.currentOutcome(row)
+  const next = [...rechecks]
+  next[index] = { ...next[index], 原请求结局: outcome, 复测状态: String(row.status) }
+  saveRows('recheck', next)
+}
+
+/**
+ * 浏览器丢弃原请求后，为实际显示的新图另开一张可复测的记录。
+ * 原复测单仍保留原申请与放弃原因，二者互不顶替。
+ */
+export function openRecheckForNewImage(input: {
+  lazyRef: string
+  requestNo: string
+  imagePath: string
+  reviewer?: string
+  note?: string
+}): ActionResult {
+  const request = listRows('waterfall').find((row) => String(row['请求编号'] || '') === input.requestNo)
+  if (!request) return { ok: false, message: `加载时序中未找到新请求 ${input.requestNo}` }
+  const exists = listRows('recheck').some((row) => String(row['原请求编号'] || '') === input.requestNo)
+  if (exists) return { ok: false, message: `新请求 ${input.requestNo} 已存在复测单，不能重复另开` }
+  const entry = recheckDomain.openRecheckForNewImage(input)
+  return { ok: true, message: `已为新图另开复测单 ${String(entry['复测编号'])}，原申请保留可查` }
 }

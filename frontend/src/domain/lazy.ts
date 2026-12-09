@@ -1,5 +1,7 @@
-import type { EntryRow } from '@/data/types'
+import type { EntryRow, PendingReviewItem, PhaseQuery } from '@/data/types'
 import { listRows } from '@/data/local-store'
+import * as waterfall from './waterfall'
+import * as recheck from './recheck'
 
 export const MODULE = 'lazy'
 export const ENTITY = '懒加载项'
@@ -97,4 +99,43 @@ export function detectAnomalies(rows: EntryRow[]): { rowId: number; message: str
     }
   }
   return anomalies
+}
+
+/**
+ * 按实际加载阶段查找浏览器资源，并把结论反映到懒加载项的待复核清单。
+ * 只有浏览器真实发起过请求、用户实际能看到的图片（加载中/已完成/已放弃）才会进清单；
+ * “未请求”阶段没有任何浏览器资源，自然不会产生可领用条目。
+ */
+export function buildPendingReview(query: PhaseQuery): PendingReviewItem[] {
+  // “未请求”阶段浏览器根本没有发起图片下载，不存在实际可见图片，不产生可复核条目。
+  if (query.phase === '未请求') return []
+  const lazies = listRows(MODULE)
+  const rechecks = listRows(recheck.MODULE)
+  return waterfall.findByPhase(query)
+    .filter((resource) => waterfall.isImageResource(resource.resourcePath))
+    .map((resource) => {
+      const lazy = lazies.find((row) => String(row['登记编号'] || '') === resource.lazyRef)
+      // 只要该请求已开过复测单（含待领取），清单中就不再重复领用。
+      const claimed = rechecks.some((row) => String(row['原请求编号'] || '') === resource.requestNo)
+      return {
+        reviewNo: `RVW-${resource.requestNo.replace(/\D/g, '')}`,
+        lazyRef: resource.lazyRef,
+        componentPath: lazy ? String(lazy['组件路径'] || '') : '',
+        requestNo: resource.requestNo,
+        resourcePath: resource.resourcePath,
+        imagePath: resource.imagePath || resource.resourcePath,
+        phase: resource.phase,
+        claimed,
+      }
+    })
+}
+
+/** 待复核清单汇总：供懒加载项页面展示可领用与已领用数量。 */
+export function reviewSummary(query: PhaseQuery): { total: number; claimable: number; claimed: number } {
+  const items = buildPendingReview(query)
+  return {
+    total: items.length,
+    claimable: items.filter((item) => !item.claimed).length,
+    claimed: items.filter((item) => item.claimed).length,
+  }
 }

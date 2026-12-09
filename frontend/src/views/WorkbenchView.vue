@@ -57,6 +57,125 @@
       </span>
     </p>
 
+    <section v-if="meta.key === 'waterfall'" class="phase-panel" data-testid="phase-query-panel">
+      <h3>按实际加载阶段查找浏览器资源</h3>
+      <p class="panel-hint">冷打开至滚入视口前图片为「未请求」，浏览器没有任何图片请求；滚入视口后才出现加载中/已完成/已放弃的真实下载。</p>
+      <form class="phase-bar" @submit.prevent="runPhaseQuery">
+        <label class="filter-item">
+          <span>资源路径</span>
+          <input v-model="phaseQuery.resourcePath" data-testid="phase-path" placeholder="如 /static/gallery/" />
+        </label>
+        <label class="filter-item">
+          <span>加载阶段</span>
+          <select v-model="phaseQuery.phase" data-testid="phase-select">
+            <option v-for="phase in loadPhases" :key="phase" :value="phase">{{ phase }}</option>
+          </select>
+        </label>
+        <button class="btn primary" data-testid="phase-query" type="submit">查找资源</button>
+      </form>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>请求编号</th><th>资源路径</th><th>加载阶段</th><th>耗时毫秒</th><th>关联懒载</th><th>关联图片</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in phaseResources" :key="item.requestNo" :data-testid="`phase-row-${item.requestNo}`">
+              <td>{{ item.requestNo }}</td>
+              <td>{{ item.resourcePath }}</td>
+              <td>{{ item.phase }}</td>
+              <td>{{ item.costMs }}</td>
+              <td>{{ item.lazyRef || '-' }}</td>
+              <td>{{ item.imagePath || '-' }}</td>
+            </tr>
+            <tr v-if="queried && !phaseResources.length">
+              <td colspan="6" class="empty-state">该阶段没有命中的浏览器资源（未请求阶段本就不存在图片请求）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="meta.key === 'lazy'" class="phase-panel" data-testid="review-panel">
+      <h3>待复核清单（按实际加载阶段检索）</h3>
+      <p class="panel-hint">只收录浏览器真实发起请求、复查人员实际能看到的图片；检索结论可领用进入复测。</p>
+      <form class="phase-bar" @submit.prevent="runReviewQuery">
+        <label class="filter-item">
+          <span>资源路径</span>
+          <input v-model="reviewQuery.resourcePath" data-testid="review-path" placeholder="按图片路径过滤" />
+        </label>
+        <label class="filter-item">
+          <span>加载阶段</span>
+          <select v-model="reviewQuery.phase" data-testid="review-phase-select">
+            <option v-for="phase in reviewPhases" :key="phase" :value="phase">{{ phase }}</option>
+          </select>
+        </label>
+        <button class="btn primary" data-testid="review-query" type="submit">检索待复核图片</button>
+      </form>
+      <p class="review-summary" data-testid="review-summary">
+        共 {{ reviewStats.total }} 条，可领用 {{ reviewStats.claimable }} 条，已领用 {{ reviewStats.claimed }} 条
+      </p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>复核编号</th><th>懒载编号</th><th>组件路径</th><th>请求编号</th><th>实际图片</th><th>加载阶段</th><th>领用状态</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in reviewItems" :key="item.reviewNo" :data-testid="`review-row-${item.requestNo}`">
+              <td>{{ item.reviewNo }}</td>
+              <td>{{ item.lazyRef || '-' }}</td>
+              <td>{{ item.componentPath || '-' }}</td>
+              <td>{{ item.requestNo }}</td>
+              <td>{{ item.imagePath }}</td>
+              <td>{{ item.phase }}</td>
+              <td>{{ item.claimed ? '已领用' : '可领用' }}</td>
+              <td>
+                <button
+                  v-if="!item.claimed"
+                  class="link"
+                  type="button"
+                  :data-testid="`claim-${item.requestNo}`"
+                  @click="claimReview(item)"
+                >领用复测</button>
+                <span v-else class="claimed-text">已在复测单跟踪</span>
+              </td>
+            </tr>
+            <tr v-if="reviewQueried && !reviewItems.length">
+              <td colspan="8" class="empty-state">没有可复核的图片：未请求阶段浏览器尚未下载，或该路径下暂无匹配资源</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="meta.key === 'recheck'" class="phase-panel" data-testid="recheck-sim-panel">
+      <h3>浏览器换图并发模拟</h3>
+      <p class="panel-hint">
+        复测单只绑定领取时的原请求：原请求完成才能完成复测；若浏览器丢弃原请求，原申请保留放弃原因，再对实际新图另开复测单，后到图片不会顶替原单。
+      </p>
+      <form class="phase-bar" @submit.prevent="runAdvance">
+        <label class="filter-item">
+          <span>请求编号</span>
+          <select v-model="simRequestNo" data-testid="sim-request">
+            <option v-for="row in requestOptions" :key="row.requestNo" :value="row.requestNo">
+              {{ row.requestNo }}（{{ row.phase }}）
+            </option>
+          </select>
+        </label>
+        <label class="filter-item">
+          <span>目标阶段</span>
+          <select v-model="simPhase" data-testid="sim-phase">
+            <option v-for="phase in loadPhases.filter(p => p !== '未请求')" :key="phase" :value="phase">{{ phase }}</option>
+          </select>
+        </label>
+        <button class="btn primary" data-testid="sim-apply" type="submit">应用浏览器阶段</button>
+      </form>
+      <div class="page-actions">
+        <button class="btn" type="button" data-testid="sim-open-new" @click="openNewImageRecheck">
+          对换图后的新图另开复测
+        </button>
+      </div>
+    </section>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -133,19 +252,26 @@
 import { computed, onMounted, ref } from 'vue'
 
 import {
+  advanceRequestPhase,
   createEntry,
   crossModuleAnalysis,
   detectAnomalies,
   downloadEntries,
   exportJSON,
+  findResourcesByPhase,
   getAggregations,
   listEntries,
+  listPendingReviews,
   moduleMeta,
+  openRecheckForNewImage,
+  pendingReviewSummary,
   runAction as applyAction,
   batchAction as batchActionService,
   resetModule as resetModuleService,
 } from '@/api/local-service'
-import type { EntryRow } from '@/data/types'
+import { LOAD_PHASES } from '@/data/types'
+import type { EntryRow, LoadPhase, PhaseResource, PendingReviewItem } from '@/data/types'
+import { listRows } from '@/data/local-store'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -160,6 +286,97 @@ const createValues = ref<Record<string, string>>({})
 const crossModuleData = ref<{ name: string; count: number }[]>([])
 const aggregationData = ref<Record<string, unknown> | null>(null)
 const anomalies = ref<{ rowId: number; message: string }[]>([])
+
+// 按实际加载阶段查找浏览器资源
+const loadPhases = LOAD_PHASES
+const phaseQuery = ref<{ resourcePath: string; phase: LoadPhase }>({ resourcePath: '', phase: '加载中' })
+const phaseResources = ref<PhaseResource[]>([])
+const queried = ref(false)
+
+// 懒加载待复核清单：未请求阶段没有浏览器资源，不提供该入口
+const reviewPhases = LOAD_PHASES.filter((phase) => phase !== '未请求')
+const reviewQuery = ref<{ resourcePath: string; phase: LoadPhase }>({ resourcePath: '', phase: '加载中' })
+const reviewItems = ref<PendingReviewItem[]>([])
+const reviewQueried = ref(false)
+const reviewStats = ref({ total: 0, claimable: 0, claimed: 0 })
+
+// 复测单的浏览器换图并发模拟
+const simRequestNo = ref('')
+const simPhase = ref<LoadPhase>('已完成')
+const requestOptions = ref<{ requestNo: string; phase: string }[]>([])
+
+function runPhaseQuery() {
+  phaseResources.value = findResourcesByPhase({
+    resourcePath: phaseQuery.value.resourcePath,
+    phase: phaseQuery.value.phase,
+  })
+  queried.value = true
+}
+
+function runReviewQuery() {
+  const query = { resourcePath: reviewQuery.value.resourcePath, phase: reviewQuery.value.phase }
+  reviewItems.value = listPendingReviews(query)
+  reviewStats.value = pendingReviewSummary(query)
+  reviewQueried.value = true
+}
+
+async function claimReview(item: PendingReviewItem) {
+  errorMessage.value = ''
+  const result = openRecheckForNewImage({
+    lazyRef: item.lazyRef,
+    requestNo: item.requestNo,
+    imagePath: item.imagePath,
+    note: `从懒加载待复核清单领用：${item.componentPath || item.lazyRef} 的实际可见图片`,
+  })
+  if (!result.ok) {
+    errorMessage.value = result.message
+    return
+  }
+  runReviewQuery()
+  await reload()
+}
+
+function loadRequestOptions() {
+  requestOptions.value = listRows('waterfall')
+    .filter((row) => String(row['加载阶段'] || '') !== '未请求')
+    .map((row) => ({
+      requestNo: String(row['请求编号'] || ''),
+      phase: String(row['加载阶段'] || ''),
+    }))
+  if (!simRequestNo.value && requestOptions.value.length) {
+    simRequestNo.value = requestOptions.value[0].requestNo
+  }
+}
+
+async function runAdvance() {
+  errorMessage.value = ''
+  if (!simRequestNo.value) {
+    errorMessage.value = '请选择要模拟的请求'
+    return
+  }
+  const result = advanceRequestPhase(simRequestNo.value, simPhase.value)
+  errorMessage.value = result.ok ? '' : result.message
+  loadRequestOptions()
+  await reload()
+}
+
+async function openNewImageRecheck() {
+  errorMessage.value = ''
+  // 默认取当前选中请求；实际场景由复查人在换图后的新请求上操作
+  const target = requestOptions.value.find((row) => row.requestNo === simRequestNo.value)
+  if (!target) {
+    errorMessage.value = '请先选择换图后的新请求'
+    return
+  }
+  const request = listRows('waterfall').find((row) => String(row['请求编号'] || '') === target.requestNo)
+  const result = openRecheckForNewImage({
+    lazyRef: String(request?.['关联懒载'] || ''),
+    requestNo: target.requestNo,
+    imagePath: String(request?.['关联图片'] || request?.['资源路径'] || ''),
+  })
+  errorMessage.value = result.ok ? '' : result.message
+  await reload()
+}
 
 const flatAggregations = computed(() => {
   if (!aggregationData.value) return {}
@@ -182,7 +399,9 @@ const stats = computed(() => [
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
   {
     label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
+    value: rows.value.filter((row) =>
+      row.status === (meta.key === 'recheck' ? '复测完成' : meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1]),
+    ).length,
   },
 ])
 const statusSummary = computed(() =>
@@ -319,7 +538,12 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  void reload()
+  if (meta.key === 'waterfall') runPhaseQuery()
+  if (meta.key === 'lazy') runReviewQuery()
+  if (meta.key === 'recheck') loadRequestOptions()
+})
 </script>
 
 <style scoped>
@@ -363,6 +587,44 @@ onMounted(reload)
   color: #dc2626;
   font-size: 13px;
   padding: 4px 0;
+}
+.phase-panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.phase-panel h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.panel-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.phase-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+.phase-bar select {
+  font: inherit;
+  border: 1px solid #9eafa4;
+  border-radius: 6px;
+  padding: 8px;
+  min-width: 140px;
+}
+.review-summary {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+.claimed-text {
+  color: var(--muted);
+  font-size: 12px;
 }
 .page-actions button {
   margin-right: 6px;

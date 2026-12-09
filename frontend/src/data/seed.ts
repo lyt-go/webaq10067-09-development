@@ -20,10 +20,13 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "分片编号": "CHUN-0004", "所属捆包": "common-shared", "分片尺寸": "200KB", "登记编号": "CHUN-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "公共组件分片" },
   ],
   "waterfall": [
-    { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "请求编号": "WATE-0001", "资源路径": "/api/home/config", "耗时毫秒": 350, "登记编号": "WATE-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "主配置接口" },
-    { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "请求编号": "WATE-0002", "资源路径": "/static/product-gallery.js", "耗时毫秒": 8200, "登记编号": "WATE-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "长耗时脚本加载" },
-    { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0003", "资源路径": "/api/search/query", "耗时毫秒": 220, "登记编号": "WATE-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "搜索API调用" },
-    { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0004", "资源路径": "/static/font-roboto.woff2", "耗时毫秒": 450, "登记编号": "WATE-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "字体资源加载" },
+    { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "请求编号": "WATE-0001", "资源路径": "/api/home/config", "耗时毫秒": 350, "加载阶段": "已完成", "关联懒载": "", "关联图片": "", "登记编号": "WATE-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "主配置接口" },
+    { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "请求编号": "WATE-0002", "资源路径": "/static/product-gallery.js", "耗时毫秒": 8200, "加载阶段": "已完成", "关联懒载": "LAZY-0003", "关联图片": "", "登记编号": "WATE-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "长耗时脚本加载" },
+    { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0003", "资源路径": "/api/search/query", "耗时毫秒": 220, "加载阶段": "已完成", "关联懒载": "", "关联图片": "", "登记编号": "WATE-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "搜索API调用" },
+    { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0004", "资源路径": "/static/font-roboto.woff2", "耗时毫秒": 450, "加载阶段": "已完成", "关联懒载": "", "关联图片": "", "登记编号": "WATE-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "字体资源加载" },
+    { "id": 5, "status": "草稿", "pending": true, "abnormal": false, "请求编号": "WATE-0005", "资源路径": "/static/gallery/frame-07-a.jpg", "耗时毫秒": 0, "加载阶段": "未请求", "关联懒载": "LAZY-0003", "关联图片": "/static/gallery/frame-07-a.jpg", "登记编号": "WATE-0005", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "冷打开至滚入视口前浏览器无图片请求" },
+    { "id": 6, "status": "待确认", "pending": true, "abnormal": false, "请求编号": "WATE-0006", "资源路径": "/static/gallery/frame-07-a.jpg", "耗时毫秒": 4200, "加载阶段": "加载中", "关联懒载": "LAZY-0003", "关联图片": "/static/gallery/frame-07-a.jpg", "登记编号": "WATE-0006", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "滚入视口后的首笔图片下载，第一帧已可见" },
+    { "id": 7, "status": "待确认", "pending": true, "abnormal": true, "请求编号": "WATE-0007", "资源路径": "/static/gallery/frame-07-b.jpg", "耗时毫秒": 900, "加载阶段": "加载中", "关联懒载": "LAZY-0003", "关联图片": "/static/gallery/frame-07-b.jpg", "登记编号": "WATE-0007", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "同一位置继续滚动触发换图，浏览器实际发起的第二笔请求" },
   ],
   "scriptcost": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "脚本路径": "/static/vendor.js", "解析耗时": 85, "执行耗时": 320, "登记编号": "SCRI-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "基础库脚本" },
@@ -66,6 +69,8 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
     { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "图片路径": "/static/product-hero.png", "原始尺寸": "2400x1600", "压缩比": "0.92", "登记编号": "IMAG-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "主图几乎未压缩" },
     { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "图片路径": "/static/search-thumb.jpg", "原始尺寸": "400x300", "压缩比": "0.30", "登记编号": "IMAG-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "搜索缩略图高压缩" },
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "图片路径": "/static/avatar.webp", "原始尺寸": "128x128", "压缩比": "0.45", "登记编号": "IMAG-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "头像WebP格式" },
+    { "id": 5, "status": "待确认", "pending": true, "abnormal": false, "图片路径": "/static/gallery/frame-07-a.jpg", "原始尺寸": "1200x900", "压缩比": "0.55", "登记编号": "IMAG-0005", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "画廊位首笔下载的原图（复测原申请）" },
+    { "id": 6, "status": "待确认", "pending": true, "abnormal": true, "图片路径": "/static/gallery/frame-07-b.jpg", "原始尺寸": "1200x900", "压缩比": "0.58", "登记编号": "IMAG-0006", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "换图后浏览器实际显示的新图" },
   ],
   "thirdparty": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "脚本来源": "https://www.googletagmanager.com/gtm.js", "注入方式": "script", "加载后果": "async", "登记编号": "THIR-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "GTM异步加载" },
@@ -82,8 +87,12 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
   "lazy": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "组件路径": "components/InfiniteScroll.vue", "可见阈值": "0.2", "触发滚动": 300, "登记编号": "LAZY-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "无限滚动组件" },
     { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "组件路径": "components/ReviewsSection.vue", "可见阈值": "0.9", "触发滚动": 1500, "登记编号": "LAZY-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "评论组件加载过晚" },
-    { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "组件路径": "components/ProductGallery.vue", "可见阈值": "0.1", "触发滚动": 500, "登记编号": "LAZY-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "图片画廊懒加载" },
+    { "id": 3, "status": "待确认", "pending": true, "abnormal": false, "组件路径": "components/ProductGallery.vue", "可见阈值": "0.1", "触发滚动": 500, "登记编号": "LAZY-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "图片画廊懒加载，滚动换图存在并发请求" },
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "组件路径": "components/UserPosts.vue", "可见阈值": "0.3", "触发滚动": 200, "登记编号": "LAZY-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "用户动态懒加载" },
+  ],
+  "recheck": [
+    { "id": 1, "status": "复测中", "pending": true, "abnormal": false, "复测编号": "RECH-0001", "懒载编号": "LAZY-0003", "原请求编号": "WATE-0006", "图片路径": "/static/gallery/frame-07-a.jpg", "复测状态": "复测中", "复测人": "wangwu", "原请求结局": "加载中", "结论说明": "已领取首笔正在加载的原图；换图后WATE-0007为并发新请求，不得顶替本单" },
+    { "id": 2, "status": "待领取", "pending": true, "abnormal": false, "复测编号": "RECH-0002", "懒载编号": "LAZY-0003", "原请求编号": "WATE-0007", "图片路径": "/static/gallery/frame-07-b.jpg", "复测状态": "待领取", "复测人": "", "原请求结局": "加载中", "结论说明": "换图后浏览器实际显示的新图，独立复测单，与RECH-0001互不顶替" },
   ],
   "tree": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "入口模块": "src/main.ts", "移除导出": 42, "回收体积": "128KB", "登记编号": "TREE-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "主入口摇树优化" },
